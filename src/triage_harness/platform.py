@@ -13,7 +13,7 @@ from .core.executor import Executor
 from .core.loop import Harness, Workflow
 from .core.policy import Policy, PolicyConfig, Principal
 from .core.registry import ToolRegistry
-from .gateway.router import Gateway, build_gateway
+from .gateway.router import Gateway, SpendBudget, build_gateway
 from .tools.soc import World, register_soc_tools
 from .workflows import advsim, detection, triage
 
@@ -43,6 +43,7 @@ def build_platform(
     policy_path: str | Path | None = None,
     models_path: str | Path | None = None,
     world: World | None = None,
+    budget: SpendBudget | None = None,
 ) -> Platform:
     world = world or World()
     registry = ToolRegistry()
@@ -51,5 +52,5 @@ def build_platform(
     policy = Policy(PolicyConfig.load(policy_path or os.getenv("TRIAGE_POLICY", CONFIG / "policy.yaml")))
     audit = AuditLog(audit_path or os.getenv("TRIAGE_AUDIT_LOG") or None)
     executor = Executor(registry, policy, audit=audit, approvals=approvals)
-    gw = gateway or build_gateway(models_path, baseline_planners={n: wf.baseline for n, wf in workflows.items()})
+    gw = gateway or build_gateway(models_path, baseline_planners={n: wf.baseline for n, wf in workflows.items()}, budget=budget)
     return Platform(world, registry, policy, executor, gw, Harness(gw, executor, workflows), workflows)

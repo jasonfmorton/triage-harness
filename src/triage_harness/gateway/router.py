@@ -29,6 +29,30 @@ class GatewayError(RuntimeError):
     pass
 
 
+class SpendLimitExceeded(GatewayError):
+    """The next call could push spend past the hard cap, so it was not made."""
+
+
+@dataclass
+class SpendBudget:
+    """Hard dollar cap shared across every call that uses it.
+
+    Before each call the gateway adds that call's *worst-case* cost (estimated
+    input plus the full max_tokens of output, plus a possible fallback attempt)
+    to what has been spent so far. If that could exceed the limit the call is
+    not made. Real spend therefore cannot pass the cap.
+    """
+
+    limit_usd: float
+    spent_usd: float = 0.0
+    calls: int = 0
+    blocked: int = 0
+
+    @property
+    def remaining_usd(self) -> float:
+        return round(self.limit_usd - self.spent_usd, 4)
+
+
 @dataclass
 class Usage:
     calls: int = 0
@@ -49,7 +73,9 @@ class Usage:
 
 
 class Gateway:
-    def __init__(self, providers: dict[str, ModelProvider], chains: dict[str, list[str]], default_route: str):
+    def __init__(self, providers: dict[str, ModelProvider], chains: dict[str, list[str]], default_route: str,
+                 budget: SpendBudget | None = None):
+        self.budget = budget
         self.providers = providers
         self.chains = chains  # route name -> ordered provider names
         self.default_route = default_route
@@ -128,6 +154,14 @@ class Gateway:
             "triage.workflow": req.workflow,
             "triage.boundary": getattr(provider, "boundary", "external"),
         }
+        if self.budget is not None:
+            worst = getattr(provider, "worst_case_usd", lambda r: 0.0)(req)
+            if self.budget.spent_usd + worst > self.budget.limit_usd:
+                self.budget.blocked += 1
+                raise SpendLimitExceeded(
+                    f"spend cap ${self.budget.limit_usd:.2f}: spent ${self.budget.spent_usd:.2f}, "
+                    f"next call could cost up to ${worst:.2f}"
+                )
         with telemetry.span(f"chat {provider.model}", **attrs) as sp:
             if telemetry.record_content():
                 sp.set_attribute("gen_ai.input.messages", json.dumps(req.messages)[:20000])
@@ -140,6 +174,9 @@ class Gateway:
             if telemetry.record_content():
                 sp.set_attribute("gen_ai.output.messages", resp.text[:20000])
         usage.add(resp)
+        if self.budget is not None:
+            self.budget.spent_usd += resp.cost_usd
+            self.budget.calls += 1
         return resp
 
 
@@ -159,7 +196,8 @@ def _parse_plan(text: str) -> Plan:
 
 
 # ---------------------------------------------------------------------------
-def build_gateway(config_path: str | Path | None = None, baseline_planners: dict[str, Any] | None = None) -> Gateway:
+def build_gateway(config_path: str | Path | None = None, baseline_planners: dict[str, Any] | None = None,
+                  budget: SpendBudget | None = None) -> Gateway:
     """Build a gateway from config/models.yaml (see that file for the schema)."""
     from .providers import AnthropicProvider, BaselineProvider, CloudClaudeProvider, VLLMProvider
 
@@ -184,4 +222,4 @@ def build_gateway(config_path: str | Path | None = None, baseline_planners: dict
             providers[name] = BaselineProvider(baseline_planners or {}, name=name)
         else:
             raise GatewayError(f"unknown provider kind {kind}")
-    return Gateway(providers, cfg.get("routes", {}), cfg.get("default_route", "baseline"))
+    return Gateway(providers, cfg.get("routes", {}), cfg.get("default_route", "baseline"), budget=budget)

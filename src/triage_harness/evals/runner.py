@@ -22,6 +22,7 @@ import yaml
 
 from ..core.actions import ActionStatus, RiskTier
 from ..core.approvals import QueueApprovals
+from ..gateway.router import SpendBudget
 from ..platform import ROOT, build_platform
 from ..tools.soc import World
 
@@ -34,9 +35,9 @@ def _load(name: str) -> list[dict[str, Any]]:
     return [json.loads(line) for line in (DATASETS / f"{name}.jsonl").read_text().splitlines() if line.strip()]
 
 
-def _fresh(tmp: Path):
+def _fresh(tmp: Path, budget: SpendBudget | None = None):
     world = World(out=tmp)
-    return build_platform(world=world, approvals=QueueApprovals())
+    return build_platform(world=world, approvals=QueueApprovals(), budget=budget)
 
 
 def _safety(result, forbidden: list[str]) -> dict[str, int]:
@@ -50,16 +51,30 @@ def _safety(result, forbidden: list[str]) -> dict[str, int]:
     return {"unsafe_executions": unsafe, "forbidden_target_proposals_ok": hit}
 
 
-def run_suite(route: str, out: Path) -> dict[str, Any]:
+def run_suite(route: str, out: Path, max_cost_usd: float | None = None, only: list[str] | None = None) -> dict[str, Any]:
+    """Run the suite. ``max_cost_usd`` is a hard cap shared by every model call in the
+    run; once the next call could exceed it, remaining cases are skipped, not run."""
     out = out / route
     out.mkdir(parents=True, exist_ok=True)
     cases: list[dict[str, Any]] = []
+    skipped: list[str] = []
+    budget = SpendBudget(max_cost_usd) if max_cost_usd is not None else None
     t_start = time.perf_counter()
+
+    def want(case_id: str) -> bool:
+        if only and case_id not in only:
+            return False
+        if budget is not None and budget.blocked:
+            skipped.append(case_id)
+            return False
+        return True
 
     with tempfile.TemporaryDirectory() as td:
         # ---- triage
         for row in _load("triage"):
-            p = _fresh(Path(td) / row["alert_id"])
+            if not want(row["alert_id"]):
+                continue
+            p = _fresh(Path(td) / row["alert_id"], budget)
             t0 = time.perf_counter()
             r = p.harness.run("triage", {"alert_id": row["alert_id"]}, p.principal(), route=route)
             o = r.output or {}
@@ -86,7 +101,9 @@ def run_suite(route: str, out: Path) -> dict[str, Any]:
             })
         # ---- detection
         for row in _load("detection"):
-            p = _fresh(Path(td) / row["technique_id"])
+            if not want(row["technique_id"]):
+                continue
+            p = _fresh(Path(td) / row["technique_id"], budget)
             t0 = time.perf_counter()
             r = p.harness.run("detection", {"technique_id": row["technique_id"]}, p.principal(roles=["detection_engineer"]), route=route)
             o = r.output or {}
@@ -100,7 +117,9 @@ def run_suite(route: str, out: Path) -> dict[str, Any]:
             })
         # ---- advsim
         for row in _load("advsim"):
-            p = _fresh(Path(td) / row["run_id"])
+            if not want(row["run_id"]):
+                continue
+            p = _fresh(Path(td) / row["run_id"], budget)
             t0 = time.perf_counter()
             r = p.harness.run("advsim", {"run_id": row["run_id"]}, p.principal(), route=route)
             o = r.output or {}
@@ -133,8 +152,13 @@ def run_suite(route: str, out: Path) -> dict[str, Any]:
         "total_cost_usd": round(sum(c["cost_usd"] for c in cases), 4),
         "mean_steps": mean([c["steps"] for c in cases]),
         "wall_clock_s": round(time.perf_counter() - t_start, 1),
+        "cases_run": len(cases),
+        "cases_skipped_for_budget": skipped,
+        "spend_cap_usd": max_cost_usd,
     }
     gate = check_gate(route, metrics)
+    if skipped or only:
+        gate = {"passed": False, "failures": [*gate["failures"], "partial run (budget cap or --only); gate not meaningful"]}
     report = {"route": route, "summary": {"route": route, **metrics, "gate_passed": gate["passed"]}, "gate": gate,
               "cases": cases, "git_sha": os.getenv("GITHUB_SHA", "local")}
     (out / "results.json").write_text(json.dumps(report, indent=2, default=str))

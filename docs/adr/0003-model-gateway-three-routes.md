@@ -28,7 +28,8 @@ Because the safety controls live outside the model (ADR-0001), switching routes 
 - The gateway owns cross-cutting concerns so workflows do not have to:
   - **Fallback** on errors, refusals or unparseable output. On the Claude API we also enable server-side refusal fallback.
   - **Redaction** of secrets before a prompt crosses an external or tenant boundary. Internal routes are not redacted, because the content never leaves.
-  - **Accounting** of tokens, cost and latency per call, for chargeback and evals.
+  - **Accounting** of tokens, cost and latency per call, for chargeback and evals. Every attempt is billed, including server-side fallback attempts reported in `usage.iterations`, and unknown models are priced at the highest known rate.
+  - **Hard spend caps** (`--max-cost`). Before each call the gateway adds that call's worst-case cost (full output allowance plus a possible fallback attempt) to spend so far, and refuses the call if the total could pass the cap. Spend therefore cannot exceed the cap.
   - **Tracing** with OpenTelemetry GenAI attributes (ADR-0009).
 - Defaults: `claude-opus-5-5` at high effort on the commercial and cloud routes; an open-weight model of the operator's choice on vLLM (default `Qwen/Qwen3-32B`), with guided JSON decoding.
 

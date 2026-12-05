@@ -26,9 +26,18 @@ from .base import ModelResponse, PlanRequest, ProviderError
 # TRIAGE_PRICE_<ROUTE>="in,out" to override for cost reporting.
 _PRICES = {
     "claude-opus-5-5": (4.0, 20.0),
+    "claude-opus-5": (5.0, 25.0),
+    "claude-opus-4-8": (5.0, 25.0),
     "claude-sonnet-5-5": (2.0, 10.0),
+    "claude-sonnet-5": (2.0, 10.0),
     "claude-haiku-5-5": (0.10, 0.50),
+    "claude-fable-5-2": (8.0, 40.0),
 }
+# Unknown Claude models are priced at the most expensive known rate so spend
+# accounting errs high, never low.
+_CONSERVATIVE = (8.0, 40.0)
+# Server-side refusal fallback most often lands on Opus 4.8 (cyber category).
+_FALLBACK_PRICE = (5.0, 25.0)
 
 _UNSUPPORTED_SCHEMA_KEYS = {
     "maxLength", "minLength", "maximum", "minimum", "exclusiveMaximum", "exclusiveMinimum",
@@ -62,10 +71,22 @@ def sanitize_schema(schema: dict[str, Any]) -> dict[str, Any]:
     return walk(copy.deepcopy(schema))
 
 
-def _cost(model: str, tin: int, tout: int) -> float:
-    base = model.split("/")[-1].removeprefix("anthropic.")
-    pin, pout = _PRICES.get(base, (0.0, 0.0))
+def price_for(model: str | None) -> tuple[float, float]:
+    base = (model or "").split("/")[-1].removeprefix("anthropic.").split("@")[0]
+    if base in _PRICES:
+        return _PRICES[base]
+    return _CONSERVATIVE if base.startswith("claude") else (0.0, 0.0)
+
+
+def _cost(model: str | None, tin: int, tout: int) -> float:
+    pin, pout = price_for(model)
     return (tin * pin + tout * pout) / 1_000_000
+
+
+def estimate_input_tokens(req: PlanRequest) -> int:
+    """Deliberately high estimate (about 3 characters per token)."""
+    chars = len(req.system) + len(json.dumps(req.messages)) + len(json.dumps(req.json_schema))
+    return chars // 3 + 500
 
 
 def _json_instruction(schema: dict[str, Any]) -> str:
@@ -85,6 +106,13 @@ class AnthropicProvider:
         self.model = model
         self.effort = effort
         self._client = client
+
+    def worst_case_usd(self, req: PlanRequest) -> float:
+        """Upper bound for one call: the requested model plus a server-side fallback attempt."""
+        tin = estimate_input_tokens(req)
+        primary = _cost(self.model, tin, req.max_tokens)
+        fb_in, fb_out = _FALLBACK_PRICE
+        return primary + (tin * fb_in + req.max_tokens * fb_out) / 1_000_000
 
     @property
     def client(self) -> Any:
@@ -146,6 +174,9 @@ class CloudClaudeProvider:
         self.structured_outputs = structured_outputs
         self._client = client
 
+    def worst_case_usd(self, req: PlanRequest) -> float:
+        return _cost(self.model, estimate_input_tokens(req), req.max_tokens)
+
     @property
     def client(self) -> Any:
         if self._client is None:
@@ -195,16 +226,31 @@ def _from_anthropic(resp: Any, name: str, t0: float) -> ModelResponse:
     refused = resp.stop_reason == "refusal"
     text = "" if refused else next((b.text for b in resp.content if b.type == "text"), "")
     usage = resp.usage
+    tin, tout = usage.input_tokens, usage.output_tokens
+    # Cache writes bill at 1.25x input and reads at a fraction of it; count reads at
+    # 10% (above the real rate) so accounting stays on the high side.
+    cache_w = getattr(usage, "cache_creation_input_tokens", 0) or 0
+    cache_r = getattr(usage, "cache_read_input_tokens", 0) or 0
+    cost = _cost(resp.model, int(tin + 1.25 * cache_w + 0.1 * cache_r), tout)
+    # With server-side fallback, top-level usage covers only the final attempt;
+    # usage.iterations lists every attempt. Bill each one (refused attempts too,
+    # which can only over-count).
+    iterations = getattr(usage, "iterations", None) or []
+    if iterations:
+        tin = sum(getattr(it, "input_tokens", 0) or 0 for it in iterations)
+        tout = sum(getattr(it, "output_tokens", 0) or 0 for it in iterations)
+        cost = sum(_cost(getattr(it, "model", None) or resp.model, getattr(it, "input_tokens", 0) or 0,
+                         getattr(it, "output_tokens", 0) or 0) for it in iterations)
     return ModelResponse(
         text=text,
         provider=name,
         model=resp.model,
-        input_tokens=usage.input_tokens,
-        output_tokens=usage.output_tokens,
+        input_tokens=tin,
+        output_tokens=tout,
         latency_ms=(time.perf_counter() - t0) * 1000,
         refused=refused,
         stop_reason=resp.stop_reason or "",
-        cost_usd=_cost(resp.model, usage.input_tokens, usage.output_tokens),
+        cost_usd=cost,
     )
 
 

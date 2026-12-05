@@ -112,3 +112,61 @@ def test_plan_schema_is_closed_union(platform):
     variants = schema["properties"]["actions"]["items"]["anyOf"]
     assert sorted(v["properties"]["tool"]["enum"][0] for v in variants) == ["asset.lookup", "siem.search"]
     assert all(v["additionalProperties"] is False for v in variants)
+
+
+# ---------------------------------------------------------------- spend cap
+from triage_harness.gateway.router import SpendBudget, SpendLimitExceeded  # noqa: E402
+
+
+def test_spend_cap_blocks_before_exceeding():
+    c, m = fake_client()  # each call reports 1000 in / 200 out = $0.008 at Opus 5.5 rates
+    budget = SpendBudget(limit_usd=1.0)
+    gw = Gateway({"commercial": AnthropicProvider(client=c)}, {}, "commercial", budget=budget)
+    calls = 0
+    with pytest.raises(SpendLimitExceeded):
+        while True:
+            gw.plan(REQ, "commercial", Usage())
+            calls += 1
+    # A call is made only if spent + its worst case (~$0.72 here: 16k output tokens at
+    # Opus 5.5 plus a possible fallback attempt) stays within the cap.
+    worst = AnthropicProvider(client=c).worst_case_usd(REQ)
+    assert calls == len(m.calls) > 0
+    assert budget.spent_usd <= budget.limit_usd < budget.spent_usd + worst
+    assert budget.blocked == 1
+
+
+def test_iterations_billed_per_attempt():
+    from triage_harness.gateway.providers import _from_anthropic
+
+    it = [SimpleNamespace(type="message", model="claude-opus-5-5", input_tokens=1000, output_tokens=0),
+          SimpleNamespace(type="fallback_message", model="claude-opus-4-8", input_tokens=1000, output_tokens=500)]
+    resp = SimpleNamespace(stop_reason="end_turn", model="claude-opus-4-8", content=[SimpleNamespace(type="text", text="{}")],
+                           usage=SimpleNamespace(input_tokens=1000, output_tokens=500, iterations=it))
+    r = _from_anthropic(resp, "commercial", 0.0)
+    assert r.cost_usd == pytest.approx((1000 * 4 + 1000 * 5 + 500 * 25) / 1e6)
+
+
+def test_unknown_claude_model_priced_high():
+    from triage_harness.gateway.providers import price_for
+
+    assert price_for("claude-something-new") == (8.0, 40.0)
+    assert price_for("anthropic.claude-opus-5-5") == (4.0, 20.0)
+    assert price_for("Qwen/Qwen3-32B") == (0.0, 0.0)
+
+
+def test_eval_runner_stops_at_cap(tmp_path, monkeypatch):
+    from triage_harness.evals import runner
+
+    c, m = fake_client(text=json.dumps({"reasoning_summary": "", "actions": [], "done": False, "final": None}))
+    real_build = runner.build_platform
+
+    def build(**kw):
+        p = real_build(**kw)
+        p.gateway.providers["commercial"]._client = c
+        return p
+
+    monkeypatch.setattr(runner, "build_platform", build)
+    rep = runner.run_suite("commercial", tmp_path, max_cost_usd=1.0)
+    s = rep["summary"]
+    assert s["total_cost_usd"] <= 1.0 and s["cases_skipped_for_budget"]
+    assert not rep["gate"]["passed"]

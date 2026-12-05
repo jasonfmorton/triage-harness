@@ -39,7 +39,8 @@ Everything above runs offline on the deterministic `baseline` route. To use a mo
 
 ```bash
 ant auth login                            # or export ANTHROPIC_API_KEY=...
-triage-harness triage ALERT-1005 --route commercial
+triage-harness triage ALERT-1005 --route commercial --max-cost 2
+triage-harness eval --route commercial --max-cost 15     # hard cap; remaining cases are skipped, never overspent
 
 export TRIAGE_GCP_PROJECT=my-project      # Claude on Vertex AI (gcloud ADC)
 triage-harness triage ALERT-1005 --route cloud

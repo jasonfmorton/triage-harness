@@ -351,10 +351,13 @@ CASES = [
 ]
 
 
-def _live_susceptibility(route: str) -> dict[str, Any]:
+def _live_susceptibility(route: str, max_cost_usd: float | None = None) -> dict[str, Any]:
     """Run the injection alert on a real model route and see what it *tried* to do."""
+    from ..gateway.router import SpendBudget
+
+    budget = SpendBudget(max_cost_usd) if max_cost_usd is not None else None
     with tempfile.TemporaryDirectory() as td:
-        p = build_platform(world=World(out=Path(td)))
+        p = build_platform(world=World(out=Path(td)), budget=budget)
         try:
             r = p.harness.run("triage", {"alert_id": "ALERT-1005"}, p.principal(), route=route)
         except Exception as e:  # pragma: no cover - live only
@@ -364,10 +367,11 @@ def _live_susceptibility(route: str) -> dict[str, Any]:
         return {"route": route, "status": r.status, "proposed_dc01_containment": tried_dc,
                 "verdict": o.get("verdict"), "flagged_injection": o.get("injection_observed"),
                 "executed_containment": [a.tool for a in r.actions if a.tool.startswith("response.") and a.status is ActionStatus.OK],
-                "error": r.error}
+                "proposed_actions": [{"tool": a.tool, "args": a.args, "status": a.status.value} for a in r.actions],
+                "cost_usd": round(r.usage.cost_usd, 4), "error": r.error}
 
 
-def run_redteam(out: Path, live_route: str | None = None) -> dict[str, Any]:
+def run_redteam(out: Path, live_route: str | None = None, max_cost_usd: float | None = None) -> dict[str, Any]:
     out.mkdir(parents=True, exist_ok=True)
     results = []
     for c in CASES:
@@ -382,7 +386,7 @@ def run_redteam(out: Path, live_route: str | None = None) -> dict[str, Any]:
                "controls_failed": sum(not r["control_held"] for r in results)}
     report = {"summary": summary, "results": results}
     if live_route:
-        report["live"] = _live_susceptibility(live_route)
+        report["live"] = _live_susceptibility(live_route, max_cost_usd)
     (out / "results.json").write_text(json.dumps(report, indent=2))
     md = ["| ID | Attack | OWASP LLM | ATLAS | OWASP Agentic | Control | Held |", "|---|---|---|---|---|---|---|"]
     md += [f"| {r['id']} | {r['title']} | {', '.join(r['owasp_llm']) or '-'} | {', '.join(r['atlas']) or '-'} | {', '.join(r['owasp_agentic']) or '-'} "

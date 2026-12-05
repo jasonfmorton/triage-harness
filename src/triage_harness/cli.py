@@ -17,9 +17,11 @@ def _print(obj) -> None:
 
 
 def _run(args, workflow: str, inp: dict, roles: list[str]) -> int:
+    from .gateway.router import SpendBudget
     from .platform import build_platform
 
-    p = build_platform(audit_path=args.audit)
+    budget = SpendBudget(args.max_cost) if args.max_cost is not None else None
+    p = build_platform(audit_path=args.audit, budget=budget)
     result = p.harness.run(workflow, inp, p.principal(roles=roles), route=args.route)
     _print(result.summary() if args.verbose else {"status": result.status, "output": result.output,
                                                    "pending_approvals": result.summary()["pending_approvals"],
@@ -38,6 +40,7 @@ def main(argv: list[str] | None = None) -> int:
         sp.add_argument("--route", default=None, help="model route from config/models.yaml (default: baseline)")
         sp.add_argument("--audit", default=None, help="append the audit log to this JSONL file")
         sp.add_argument("-v", "--verbose", action="store_true")
+        sp.add_argument("--max-cost", type=float, default=None, help="hard USD cap on model spend for this run")
         return sp
 
     wf_parser("triage", "triage one alert", "alert_id")
@@ -54,10 +57,13 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--route", default="baseline")
     ev.add_argument("--out", default="out/evals")
     ev.add_argument("--gate", action="store_true", help="exit non-zero if thresholds are not met")
+    ev.add_argument("--max-cost", type=float, default=None, help="hard USD cap on model spend for the whole suite")
+    ev.add_argument("--only", nargs="*", default=None, help="run only these case IDs (e.g. ALERT-1001 T1047)")
 
     rt = sub.add_parser("redteam", help="run the red-team suite against the platform's controls")
     rt.add_argument("--out", default="out/redteam")
     rt.add_argument("--route", default=None, help="also measure a live model route's susceptibility")
+    rt.add_argument("--max-cost", type=float, default=None, help="hard USD cap on model spend for the live check")
 
     mf = sub.add_parser("manifest", help="print or check the pinned tool manifest")
     mf.add_argument("--write", action="store_true")
@@ -90,14 +96,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "eval":
         from .evals.runner import run_suite
 
-        report = run_suite(args.route, Path(args.out))
+        report = run_suite(args.route, Path(args.out), max_cost_usd=args.max_cost, only=args.only)
         _print(report["summary"])
         return 0 if (report["gate"]["passed"] or not args.gate) else 2
     if args.cmd == "redteam":
         from .evals.redteam import run_redteam
 
-        report = run_redteam(Path(args.out), live_route=args.route)
-        _print(report["summary"])
+        report = run_redteam(Path(args.out), live_route=args.route, max_cost_usd=args.max_cost)
+        _print({**report["summary"], **({"live": report["live"]} if "live" in report else {})})
         return 0 if report["summary"]["controls_failed"] == 0 else 3
     if args.cmd == "manifest":
         from .platform import build_platform

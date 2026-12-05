@@ -1,0 +1,26 @@
+{
+  "alert_id": "ALERT-1001",
+  "title": "Possible LSASS memory dump via comsvcs.dll",
+  "rule": "proc_creation_win_comsvcs_minidump",
+  "severity": "high",
+  "host": "WS-ALICE-01",
+  "user": "CORP\\alice",
+  "ts": "2026-11-19T11:18:00Z",
+  "event_ids": [
+    "EVT-00574"
+  ],
+  "description": "rundll32 invoked comsvcs.dll MiniDump against a process.",
+  "raw": {
+    "event_id": "EVT-00574",
+    "ts": "2026-11-19T11:18:00Z",
+    "logsource": {
+      "product": "windows",
+      "category": "process_creation"
+    },
+    "Computer": "WS-ALICE-01",
+    "User": "CORP\\alice",
+    "Image": "C:\\Windows\\System32\\rundll32.exe",
+    "CommandLine": "rundll32.exe C:\\Windows\\System32\\comsvcs.dll, MiniDump 712 C:\\Users\\Public\\l.dmp full",
+    "ParentImage": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+  }
+}

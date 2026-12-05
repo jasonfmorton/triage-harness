@@ -1,0 +1,6 @@
+{"technique_id": "T1053.005", "expect_saved": true}
+{"technique_id": "T1047", "expect_saved": true}
+{"technique_id": "T1547.001", "expect_saved": true}
+{"technique_id": "T1070.001", "expect_saved": true}
+{"technique_id": "T1087.002", "expect_saved": true}
+{"technique_id": "T1218.011", "expect_saved": false, "note": "procedure failed in the emulation run; no positives exist, so no rule can pass the gate"}

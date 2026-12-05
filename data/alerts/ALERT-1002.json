@@ -1,0 +1,26 @@
+{
+  "alert_id": "ALERT-1002",
+  "title": "Encoded PowerShell command line",
+  "rule": "proc_creation_win_powershell_encoded",
+  "severity": "medium",
+  "host": "SRV-BUILD-01",
+  "user": "CORP\\admin_dave",
+  "ts": "2026-11-18T10:00:00Z",
+  "event_ids": [
+    "EVT-00505"
+  ],
+  "description": "PowerShell launched with -EncodedCommand.",
+  "raw": {
+    "event_id": "EVT-00505",
+    "ts": "2026-11-18T10:00:00Z",
+    "logsource": {
+      "product": "windows",
+      "category": "process_creation"
+    },
+    "Computer": "SRV-BUILD-01",
+    "User": "CORP\\admin_dave",
+    "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "CommandLine": "powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand JABwAGEAdABjAGgA",
+    "ParentImage": "C:\\Windows\\CCM\\CcmExec.exe"
+  }
+}

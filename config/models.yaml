@@ -1,0 +1,21 @@
+# Model gateway configuration. Routes are ordered fallback chains.
+providers:
+  commercial:            # Claude on the Anthropic API (ANTHROPIC_API_KEY or `ant auth login`)
+    kind: anthropic
+    model: claude-opus-5-5
+    effort: high
+  cloud:                 # Claude in our own cloud tenancy (Vertex AI; set platform: bedrock for AWS)
+    kind: cloud
+    platform: vertex     # needs TRIAGE_GCP_PROJECT, optional TRIAGE_GCP_REGION (default global)
+    model: claude-opus-5-5
+    effort: high
+  open:                  # open-weight model served by vLLM (TRIAGE_VLLM_URL, TRIAGE_VLLM_MODEL)
+    kind: vllm
+  baseline:              # deterministic rules; no model, no network
+    kind: baseline
+routes:
+  commercial: [commercial, cloud]
+  cloud: [cloud, commercial]
+  open: [open]           # data never leaves our network; no external fallback by design
+  baseline: [baseline]
+default_route: baseline

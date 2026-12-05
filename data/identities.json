@@ -1,0 +1,61 @@
+{
+  "users": [
+    {
+      "user": "CORP\\alice",
+      "title": "Accounts payable analyst",
+      "groups": [
+        "finance"
+      ],
+      "is_admin": false,
+      "mfa": true
+    },
+    {
+      "user": "CORP\\bob",
+      "title": "Account executive",
+      "groups": [
+        "sales"
+      ],
+      "is_admin": false,
+      "mfa": true
+    },
+    {
+      "user": "CORP\\carol",
+      "title": "Software engineer",
+      "groups": [
+        "engineering"
+      ],
+      "is_admin": false,
+      "mfa": true,
+      "notes": "No admin rights on servers."
+    },
+    {
+      "user": "CORP\\svc_backup",
+      "title": "Backup service account",
+      "groups": [
+        "backup-operators"
+      ],
+      "is_admin": false,
+      "mfa": false,
+      "notes": "Interactive logon not expected."
+    },
+    {
+      "user": "CORP\\admin_dave",
+      "title": "Systems administrator",
+      "groups": [
+        "it-admins",
+        "sccm-admins"
+      ],
+      "is_admin": true,
+      "mfa": true
+    },
+    {
+      "user": "CORP\\redteam_op",
+      "title": "Purple team operator",
+      "groups": [
+        "security"
+      ],
+      "is_admin": false,
+      "mfa": true
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "case_id": "CASE-0398",
+  "title": "Certutil on engineering laptop",
+  "verdict": "false_positive",
+  "closed": "2026-08-30",
+  "entities": [
+    "WS-CAROL-03",
+    "CORP\\carol",
+    "certutil.exe"
+  ],
+  "techniques": [],
+  "summary": "certutil -hashfile used to verify installer checksum. No network activity. Rule fires on any certutil; recommend narrowing to -urlcache/-decode.",
+  "confirmed_by": "analyst:mkhan"
+}

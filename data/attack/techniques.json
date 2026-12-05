@@ -1,0 +1,328 @@
+{
+ "_attribution": "Technique IDs and names (c) The MITRE Corporation, ATT&CK(R). Summaries are paraphrased for this project. Load the full matrix with scripts/fetch_attack.py.",
+ "techniques": [
+  {
+   "id": "T1059.001",
+   "name": "Command and Scripting Interpreter: PowerShell",
+   "tactics": [
+    "execution"
+   ],
+   "summary": "Adversaries run PowerShell to execute commands and scripts, often with encoded or hidden-window options to obscure intent.",
+   "detection_hints": [
+    "-enc",
+    "-encodedcommand",
+    "-w hidden",
+    "iex",
+    "downloadstring"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  },
+  {
+   "id": "T1105",
+   "name": "Ingress Tool Transfer",
+   "tactics": [
+    "command-and-control"
+   ],
+   "summary": "Tools or payloads are pulled onto a compromised host from external infrastructure, frequently using built-in utilities.",
+   "detection_hints": [
+    "-urlcache",
+    "bitsadmin /transfer",
+    "invoke-webrequest",
+    "curl"
+   ],
+   "data_sources": [
+    "process_creation",
+    "network_connection"
+   ]
+  },
+  {
+   "id": "T1033",
+   "name": "System Owner/User Discovery",
+   "tactics": [
+    "discovery"
+   ],
+   "summary": "Adversaries identify the current user and their privileges to decide next steps.",
+   "detection_hints": [
+    "whoami",
+    "query user"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  },
+  {
+   "id": "T1069.002",
+   "name": "Permission Groups Discovery: Domain Groups",
+   "tactics": [
+    "discovery"
+   ],
+   "summary": "Enumeration of domain groups such as Domain Admins to find privileged accounts.",
+   "detection_hints": [
+    "net group",
+    "/domain",
+    "domain admins"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  },
+  {
+   "id": "T1087.002",
+   "name": "Account Discovery: Domain Account",
+   "tactics": [
+    "discovery"
+   ],
+   "summary": "Listing domain user accounts to find targets.",
+   "detection_hints": [
+    "net user /domain",
+    "get-aduser"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  },
+  {
+   "id": "T1003.001",
+   "name": "OS Credential Dumping: LSASS Memory",
+   "tactics": [
+    "credential-access"
+   ],
+   "summary": "Reading the memory of the LSASS process to extract credentials, e.g. with comsvcs.dll MiniDump or procdump.",
+   "detection_hints": [
+    "comsvcs",
+    "minidump",
+    "procdump",
+    "lsass"
+   ],
+   "data_sources": [
+    "process_creation",
+    "process_access"
+   ]
+  },
+  {
+   "id": "T1053.005",
+   "name": "Scheduled Task/Job: Scheduled Task",
+   "tactics": [
+    "execution",
+    "persistence",
+    "privilege-escalation"
+   ],
+   "summary": "Creating scheduled tasks to run payloads at logon, on a timer, or as SYSTEM.",
+   "detection_hints": [
+    "schtasks",
+    "/create"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  },
+  {
+   "id": "T1047",
+   "name": "Windows Management Instrumentation",
+   "tactics": [
+    "execution"
+   ],
+   "summary": "Using WMI, often via wmic or PowerShell, to execute processes locally or on remote hosts.",
+   "detection_hints": [
+    "wmic",
+    "process call create",
+    "/node:"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  },
+  {
+   "id": "T1490",
+   "name": "Inhibit System Recovery",
+   "tactics": [
+    "impact"
+   ],
+   "summary": "Deleting shadow copies, backup catalogs or disabling recovery to stop restoration; a common ransomware precursor.",
+   "detection_hints": [
+    "vssadmin delete shadows",
+    "wbadmin delete catalog",
+    "recoveryenabled no",
+    "shadowcopy delete"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  },
+  {
+   "id": "T1218.005",
+   "name": "System Binary Proxy Execution: Mshta",
+   "tactics": [
+    "defense-evasion"
+   ],
+   "summary": "Abusing mshta.exe to run HTA or script content, often fetched from a remote URL.",
+   "detection_hints": [
+    "mshta",
+    "http",
+    ".hta"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  },
+  {
+   "id": "T1218.011",
+   "name": "System Binary Proxy Execution: Rundll32",
+   "tactics": [
+    "defense-evasion"
+   ],
+   "summary": "Abusing rundll32.exe to proxy execution of malicious DLLs or script.",
+   "detection_hints": [
+    "rundll32",
+    "javascript:",
+    "runhtmlapplication"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  },
+  {
+   "id": "T1547.001",
+   "name": "Boot or Logon Autostart Execution: Registry Run Keys",
+   "tactics": [
+    "persistence",
+    "privilege-escalation"
+   ],
+   "summary": "Adding Run/RunOnce registry values so a payload starts at logon.",
+   "detection_hints": [
+    "currentversion\\run",
+    "reg add"
+   ],
+   "data_sources": [
+    "process_creation",
+    "registry"
+   ]
+  },
+  {
+   "id": "T1070.001",
+   "name": "Indicator Removal: Clear Windows Event Logs",
+   "tactics": [
+    "defense-evasion"
+   ],
+   "summary": "Clearing Windows event logs to remove evidence.",
+   "detection_hints": [
+    "wevtutil cl",
+    "clear-eventlog"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  },
+  {
+   "id": "T1566.001",
+   "name": "Phishing: Spearphishing Attachment",
+   "tactics": [
+    "initial-access"
+   ],
+   "summary": "Malicious attachments delivered by email; Office spawning script interpreters is a common downstream signal.",
+   "detection_hints": [
+    "winword",
+    "excel",
+    "outlook"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  },
+  {
+   "id": "T1021.002",
+   "name": "Remote Services: SMB/Windows Admin Shares",
+   "tactics": [
+    "lateral-movement"
+   ],
+   "summary": "Using admin shares such as C$ to move files or execute remotely.",
+   "detection_hints": [
+    "\\c$",
+    "admin$"
+   ],
+   "data_sources": [
+    "process_creation",
+    "network_connection"
+   ]
+  },
+  {
+   "id": "T1071.001",
+   "name": "Application Layer Protocol: Web Protocols",
+   "tactics": [
+    "command-and-control"
+   ],
+   "summary": "Command and control over HTTP(S) to blend with normal traffic.",
+   "detection_hints": [
+    "http",
+    "https"
+   ],
+   "data_sources": [
+    "network_connection"
+   ]
+  },
+  {
+   "id": "T1027",
+   "name": "Obfuscated Files or Information",
+   "tactics": [
+    "defense-evasion"
+   ],
+   "summary": "Encoding or obfuscating payloads and commands to hinder analysis.",
+   "detection_hints": [
+    "base64",
+    "-enc",
+    "frombase64string"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  },
+  {
+   "id": "T1078",
+   "name": "Valid Accounts",
+   "tactics": [
+    "defense-evasion",
+    "persistence",
+    "initial-access"
+   ],
+   "summary": "Using legitimate credentials to access systems.",
+   "detection_hints": [
+    "logon"
+   ],
+   "data_sources": [
+    "authentication"
+   ]
+  },
+  {
+   "id": "T1486",
+   "name": "Data Encrypted for Impact",
+   "tactics": [
+    "impact"
+   ],
+   "summary": "Encrypting data to disrupt availability, i.e. ransomware.",
+   "detection_hints": [
+    "encrypt",
+    ".locked"
+   ],
+   "data_sources": [
+    "file"
+   ]
+  },
+  {
+   "id": "T1036.005",
+   "name": "Masquerading: Match Legitimate Name or Location",
+   "tactics": [
+    "defense-evasion"
+   ],
+   "summary": "Naming tasks, files or services to look legitimate.",
+   "detection_hints": [
+    "updater",
+    "onedrive"
+   ],
+   "data_sources": [
+    "process_creation"
+   ]
+  }
+ ]
+}

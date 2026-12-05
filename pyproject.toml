@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "triage-harness"
+version = "0.1.0"
+description = "Agentic SOC harness: the LLM plans, a deterministic executor validates, authorizes and acts."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+  "pydantic>=2.7",
+  "pyyaml>=6.0",
+  "httpx>=0.27",
+  "opentelemetry-api>=1.25",
+  "opentelemetry-sdk>=1.25",
+  "starlette>=0.37",
+  "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=2.0"]
+vertex = ["anthropic[vertex]>=2.0"]
+bedrock = ["anthropic[bedrock]>=2.0"]
+mcp = ["mcp>=2.0"]
+otlp = ["opentelemetry-exporter-otlp>=1.25"]
+dev = ["pytest>=8", "ruff>=0.5", "anthropic>=2.0", "mcp>=2.0"]
+
+[project.scripts]
+triage-harness = "triage_harness.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/triage_harness"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]

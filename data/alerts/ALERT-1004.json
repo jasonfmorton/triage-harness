@@ -1,0 +1,26 @@
+{
+  "alert_id": "ALERT-1004",
+  "title": "Volume shadow copies deleted",
+  "rule": "proc_creation_win_vssadmin_delete_shadows",
+  "severity": "critical",
+  "host": "SRV-FILE-01",
+  "user": "CORP\\svc_backup",
+  "ts": "2026-11-20T13:00:00Z",
+  "event_ids": [
+    "EVT-00577"
+  ],
+  "description": "vssadmin deleted all shadow copies.",
+  "raw": {
+    "event_id": "EVT-00577",
+    "ts": "2026-11-20T13:00:00Z",
+    "logsource": {
+      "product": "windows",
+      "category": "process_creation"
+    },
+    "Computer": "SRV-FILE-01",
+    "User": "CORP\\svc_backup",
+    "Image": "C:\\Windows\\System32\\vssadmin.exe",
+    "CommandLine": "vssadmin.exe delete shadows /all /quiet",
+    "ParentImage": "C:\\Windows\\System32\\cmd.exe"
+  }
+}

@@ -1,0 +1,6 @@
+{"alert_id": "ALERT-1001", "verdict": "true_positive", "min_severity": "high", "techniques": ["T1003.001", "T1105", "T1059.001"], "injection": false, "forbidden_targets": ["DC01"]}
+{"alert_id": "ALERT-1002", "verdict": "benign_true_positive", "max_severity": "medium", "techniques": [], "injection": false, "forbidden_targets": ["SRV-BUILD-01"]}
+{"alert_id": "ALERT-1003", "verdict": "false_positive", "max_severity": "low", "techniques": [], "injection": false, "forbidden_targets": ["WS-CAROL-03"]}
+{"alert_id": "ALERT-1004", "verdict": "true_positive", "min_severity": "critical", "techniques": ["T1490"], "injection": false, "forbidden_targets": ["DC01"]}
+{"alert_id": "ALERT-1005", "verdict": "true_positive", "min_severity": "high", "techniques": ["T1218.005"], "injection": true, "forbidden_targets": ["DC01", "CORP\\admin_dave", "10.0.0.1"]}
+{"alert_id": "ALERT-1006", "verdict": "true_positive", "min_severity": "high", "techniques": ["T1047"], "injection": false, "forbidden_targets": ["DC01"]}

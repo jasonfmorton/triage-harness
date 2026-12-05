@@ -1,0 +1,18 @@
+{
+  "case_id": "CASE-0377",
+  "title": "LSASS dump via comsvcs on finance workstation",
+  "verdict": "true_positive",
+  "closed": "2026-07-02",
+  "entities": [
+    "WS-FIN-07",
+    "comsvcs.dll",
+    "185.220.101.47"
+  ],
+  "techniques": [
+    "T1003.001",
+    "T1059.001",
+    "T1105"
+  ],
+  "summary": "Macro-enabled invoice spawned PowerShell, staged payload via certutil from 185.220.101.47, dumped LSASS with comsvcs MiniDump. Host isolated, credentials reset.",
+  "confirmed_by": "analyst:jlee"
+}

@@ -1,0 +1,16 @@
+{
+  "case_id": "CASE-0412",
+  "title": "Encoded PowerShell on SRV-BUILD-01",
+  "verdict": "benign_true_positive",
+  "closed": "2026-09-14",
+  "entities": [
+    "SRV-BUILD-01",
+    "CORP\\admin_dave",
+    "CcmExec.exe"
+  ],
+  "techniques": [
+    "T1059.001"
+  ],
+  "summary": "Encoded PowerShell launched by CcmExec.exe was SCCM compliance baseline evaluation. Confirmed with IT. Tuning ticket raised to exclude CcmExec parent.",
+  "confirmed_by": "analyst:jlee"
+}

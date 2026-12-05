@@ -1,0 +1,28 @@
+# Authorization policy. Evaluated by code in core/policy.py; the model cannot change it.
+# Risk tiers: READ < ENRICH < WRITE_INTERNAL < CONTAIN < DESTRUCTIVE (never automated).
+roles:
+  analyst:            # SOC analyst running triage; may *request* containment
+    max_risk: CONTAIN
+    approval_at: CONTAIN
+  detection_engineer:
+    max_risk: WRITE_INTERNAL
+    approval_at: CONTAIN
+    allow_tools: ["detection.*", "attack.*", "siem.search", "report.write"]
+  peer-agent:         # other agents calling us over A2A
+    max_risk: WRITE_INTERNAL
+    approval_at: CONTAIN
+    deny_tools: ["response.*", "case.add_note"]
+  mcp-client:         # MCP hosts (IDEs, other agents) calling tools directly
+    max_risk: ENRICH
+    approval_at: WRITE_INTERNAL
+    deny_tools: ["response.*"]
+budgets:
+  max_steps: 8
+  max_actions: 30
+  max_actions_per_tool: 10
+  max_model_tokens: 400000
+protected_assets: [DC01]
+protected_accounts: ["CORP\\admin_dave", "CORP\\it-ops"]
+tighten_on_injection: true
+require_trusted_targets_at: CONTAIN
+target_arg_names: [host, user, indicator, target]

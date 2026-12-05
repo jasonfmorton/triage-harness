@@ -1,0 +1,13 @@
+{
+  "case_id": "CASE-0431",
+  "title": "Unconfirmed: model-suggested benign for mshta",
+  "verdict": "benign_true_positive",
+  "closed": "2026-11-01",
+  "entities": [
+    "WS-BOB-02",
+    "mshta.exe"
+  ],
+  "techniques": [],
+  "summary": "Auto-closed by an earlier pilot without analyst confirmation.",
+  "confirmed_by": null
+}

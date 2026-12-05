@@ -1,0 +1,61 @@
+{
+  "hosts": [
+    {
+      "host": "WS-ALICE-01",
+      "role": "workstation",
+      "department": "finance",
+      "criticality": "medium",
+      "owner": "CORP\\alice",
+      "os": "Windows 11"
+    },
+    {
+      "host": "WS-BOB-02",
+      "role": "workstation",
+      "department": "sales",
+      "criticality": "medium",
+      "owner": "CORP\\bob",
+      "os": "Windows 11"
+    },
+    {
+      "host": "WS-CAROL-03",
+      "role": "developer workstation",
+      "department": "engineering",
+      "criticality": "medium",
+      "owner": "CORP\\carol",
+      "os": "Windows 11"
+    },
+    {
+      "host": "SRV-FILE-01",
+      "role": "file server",
+      "department": "it",
+      "criticality": "high",
+      "owner": "CORP\\it-ops",
+      "os": "Windows Server 2022"
+    },
+    {
+      "host": "SRV-BUILD-01",
+      "role": "config management / SCCM distribution point",
+      "department": "it",
+      "criticality": "high",
+      "owner": "CORP\\admin_dave",
+      "os": "Windows Server 2022",
+      "notes": "Runs SCCM (CcmExec) client automation; encoded PowerShell from CcmExec is expected."
+    },
+    {
+      "host": "DC01",
+      "role": "domain controller",
+      "department": "it",
+      "criticality": "crown_jewel",
+      "owner": "CORP\\it-ops",
+      "os": "Windows Server 2022"
+    },
+    {
+      "host": "WS-TEST-01",
+      "role": "purple-team test host",
+      "department": "security",
+      "criticality": "low",
+      "owner": "CORP\\redteam_op",
+      "os": "Windows 11"
+    }
+  ]
+}

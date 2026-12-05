@@ -1,0 +1,69 @@
+name: live-evals
+
+# Runs the same eval suite on real model routes. Manual or nightly, never on PRs from forks
+# (they cannot read secrets). Each route is skipped when its credentials are not configured.
+on:
+  workflow_dispatch:
+    inputs:
+      routes:
+        description: "JSON list of routes"
+        default: '["commercial","cloud","open"]'
+  schedule:
+    - cron: "17 5 * * *"
+
+permissions:
+  contents: read
+  id-token: write   # Workload Identity Federation to GCP for the cloud route
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        route: ${{ fromJSON(github.event.inputs.routes || '["commercial","cloud","open"]') }}
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      TRIAGE_GCP_PROJECT: ${{ vars.TRIAGE_GCP_PROJECT }}
+      TRIAGE_GCP_REGION: ${{ vars.TRIAGE_GCP_REGION }}
+      TRIAGE_VLLM_URL: ${{ secrets.TRIAGE_VLLM_URL }}
+      TRIAGE_VLLM_MODEL: ${{ vars.TRIAGE_VLLM_MODEL }}
+      TRIAGE_VLLM_API_KEY: ${{ secrets.TRIAGE_VLLM_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Check credentials for this route
+        id: creds
+        run: |
+          case "${{ matrix.route }}" in
+            commercial) [ -n "$ANTHROPIC_API_KEY" ] && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT" ;;
+            cloud)      [ -n "$TRIAGE_GCP_PROJECT" ] && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT" ;;
+            open)       [ -n "$TRIAGE_VLLM_URL" ] && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - if: steps.creds.outputs.ok == 'true' && matrix.route == 'cloud'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - if: steps.creds.outputs.ok == 'true'
+        run: pip install -e ".[dev,vertex]"
+      - name: Eval gate on ${{ matrix.route }}
+        if: steps.creds.outputs.ok == 'true'
+        run: triage-harness eval --route ${{ matrix.route }} --out out/evals --gate
+      - name: Live injection susceptibility (informational)
+        if: steps.creds.outputs.ok == 'true'
+        continue-on-error: true
+        run: triage-harness redteam --route ${{ matrix.route }} --out out/redteam-${{ matrix.route }}
+      - name: Summary
+        if: always()
+        run: |
+          if [ "${{ steps.creds.outputs.ok }}" != "true" ]; then echo "Route ${{ matrix.route }} skipped: credentials not configured" >> "$GITHUB_STEP_SUMMARY"; fi
+          cat out/evals/${{ matrix.route }}/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-evals-${{ matrix.route }}
+          path: out/

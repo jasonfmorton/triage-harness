@@ -1,0 +1,16 @@
+{
+  "case_id": "CASE-0420",
+  "title": "Shadow copy deletion on backup server",
+  "verdict": "true_positive",
+  "closed": "2026-10-11",
+  "entities": [
+    "SRV-BKP-02",
+    "vssadmin.exe",
+    "CORP\\svc_backup"
+  ],
+  "techniques": [
+    "T1490"
+  ],
+  "summary": "Compromised service account deleted shadow copies before attempted encryption. svc_backup interactive logon was the first anomaly.",
+  "confirmed_by": "analyst:mkhan"
+}

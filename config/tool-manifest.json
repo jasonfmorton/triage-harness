@@ -1,0 +1,21 @@
+{
+  "advsim.coverage": "30a999847754be69",
+  "advsim.get_run": "9855549a67e390b5",
+  "asset.lookup": "50369e1629cc2e7e",
+  "attack.get": "2cf5ffb320aadb2f",
+  "attack.search": "4fc398e05a39757f",
+  "case.add_note": "e2df5631cfe90316",
+  "cases.search": "e24dd67a2ffa45dd",
+  "detection.list_rules": "f3715a5faa447ac5",
+  "detection.save_draft": "b71d500744b1a65c",
+  "detection.test_rule": "a53aaabdf1e5be68",
+  "identity.lookup": "5e87cf48fde87f88",
+  "intel.lookup": "163593d32e43e811",
+  "report.write": "8a65f90209713da4",
+  "response.block_indicator": "11bbecbdd8a933dd",
+  "response.disable_account": "1fc2bce871b99d58",
+  "response.isolate_host": "eabeabb164cc8757",
+  "runbook.search": "bba60975178ad029",
+  "siem.get_alert": "a116971dd1c5e132",
+  "siem.search": "f8a948e3f69dddb4"
+}
